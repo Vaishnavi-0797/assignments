@@ -1,0 +1,158 @@
+BillingSystem.java:
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+public class BillingSystem {
+    private ArrayList<Transaction> transactions;
+    public BillingSystem() {
+        transactions = new ArrayList<>();
+    }
+    public Transaction generateBill(String customerName, Fuel fuel, double quantity) {
+        Transaction t = new Transaction(customerName, fuel.getType(), quantity, fuel.getPrice());
+        transactions.add(t);
+        saveTransactionToFile(t);
+        return t;
+    }
+    private void saveTransactionToFile(Transaction t) {
+        try (FileWriter writer = new FileWriter("transactions.txt", true)) {
+            writer.write(t.getDetails() + "\n------------------------\n");
+        } catch (IOException e) {
+            System.out.println("Error saving transaction: " + e.getMessage());
+        }
+    }
+    public String getReport() {
+    double totalRevenue = 0;
+    double petrolSold = 0;
+    double dieselSold = 0;
+    for (Transaction t : transactions) {
+        totalRevenue += t.getTotalAmount();
+        if (t.getFuelType().equalsIgnoreCase("Petrol")) {
+            petrolSold += t.getQuantity();
+        } else if (t.getFuelType().equalsIgnoreCase("Diesel")) {
+            dieselSold += t.getQuantity();
+        }
+    }
+    double totalLitres = petrolSold + dieselSold;
+    StringBuilder report = new StringBuilder();
+    report.append("Total Transactions: ").append(transactions.size()).append("\n");
+    report.append(String.format("Petrol Sold: %.2f litres\n", petrolSold));
+    report.append(String.format("Diesel Sold: %.2f litres\n", dieselSold));
+    report.append(String.format("Total Litres Sold: %.2f litres\n", totalLitres)); 
+    report.append(String.format("Total Revenue: ₹%.2f\n", totalRevenue));
+    return report.toString();
+}
+}
+
+Fuel.java:
+public class Fuel {
+    private String type;
+    private double pricePerLitre;
+    public Fuel(String type, double pricePerLitre) {
+        this.type = type;
+        this.pricePerLitre = pricePerLitre;
+    }
+    public String getType() {
+        return type;
+    }
+    public double getPrice() {
+        return pricePerLitre;
+    }
+}
+
+FuelStationGUI.java:
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+public class FuelStationGUI extends JFrame {
+    private JTextField customerNameField;
+    private JComboBox<String> fuelTypeCombo;
+    private JTextField quantityField;
+    private JTextArea outputArea;
+    private Fuel petrol = new Fuel("Petrol", 102.5);
+    private Fuel diesel = new Fuel("Diesel", 90.3);
+    private BillingSystem billingSystem = new BillingSystem();
+    public FuelStationGUI() {
+        setTitle("Fuel Station Billing System");
+        setSize(500, 400);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        customerNameField = new JTextField(20);
+        fuelTypeCombo = new JComboBox<>(new String[]{"Petrol", "Diesel"});
+        quantityField = new JTextField(10);
+        JButton generateBillButton = new JButton("Generate Bill");
+        JButton viewReportButton = new JButton("View Sales Report");
+        outputArea = new JTextArea(10, 40);
+        outputArea.setEditable(false);
+        JPanel inputPanel = new JPanel();
+        inputPanel.setLayout(new GridLayout(4, 2, 10, 10));
+        inputPanel.add(new JLabel("Customer Name:"));
+        inputPanel.add(customerNameField);
+        inputPanel.add(new JLabel("Fuel Type:"));
+        inputPanel.add(fuelTypeCombo);
+        inputPanel.add(new JLabel("Quantity (litres):"));
+        inputPanel.add(quantityField);
+        inputPanel.add(generateBillButton);
+        inputPanel.add(viewReportButton);
+        JScrollPane scrollPane = new JScrollPane(outputArea);
+        setLayout(new BorderLayout());
+        add(inputPanel, BorderLayout.NORTH);
+        add(scrollPane, BorderLayout.CENTER);
+        generateBillButton.addActionListener(e -> generateBill());
+        viewReportButton.addActionListener(e -> viewReport());}
+    private void generateBill() {
+        String customerName = customerNameField.getText().trim();
+        String fuelType = (String) fuelTypeCombo.getSelectedItem();
+        String qtyText = quantityField.getText().trim();
+        if (customerName.isEmpty() || qtyText.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Please enter all fields", "Error", JOptionPane.ERROR_MESSAGE);
+            return;}
+        double quantity;
+        try {
+            quantity = Double.parseDouble(qtyText);
+            if (quantity <= 0) throw new NumberFormatException();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Please enter a valid positive number for quantity", "Error", JOptionPane.ERROR_MESSAGE);
+            return;}
+        Fuel selectedFuel = fuelType.equals("Petrol") ? petrol : diesel;
+        Transaction transaction = billingSystem.generateBill(customerName, selectedFuel, quantity);
+        outputArea.setText("=== Bill Generated ===\n" + transaction.getDetails());}
+    private void viewReport() {
+        outputArea.setText("=== Sales Report ===\n" + billingSystem.getReport());}
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new FuelStationGUI().setVisible(true));}}
+
+
+Transaction.java:
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+public class Transaction {
+    private String customerName;
+    private String fuelType;
+    private double quantity;
+    private double totalAmount;
+    private LocalDateTime dateTime;
+    public Transaction(String customerName, String fuelType, double quantity, double pricePerLitre) {
+        this.customerName = customerName;
+        this.fuelType = fuelType;
+        this.quantity = quantity;
+        this.totalAmount = quantity * pricePerLitre;
+        this.dateTime = LocalDateTime.now();
+    }
+    public String getDetails() {
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
+        return "Customer: " + customerName +
+               "\nFuel Type: " + fuelType +
+               "\nQuantity: " + quantity + " litres" +
+               "\nTotal Amount: ₹" + totalAmount +
+               "\nDate: " + dateTime.format(formatter);
+    }
+    public double getTotalAmount() {
+        return totalAmount;
+    }
+    public String getFuelType() {
+        return fuelType;
+    }
+    public double getQuantity() {
+        return quantity;
+    }
+}
